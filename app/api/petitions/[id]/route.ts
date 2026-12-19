@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { handle, json, idParam, ApiError } from "@/lib/api";
 import { getSessionUser, ADMIN_ROLES } from "@/lib/auth";
 import { petitionOut, petitionInclude, commentOut, commentInclude } from "@/lib/serialize";
+import { citizenOpinionOverlay, defaultVoteInk } from "@/lib/vote-ink";
 
 export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const id = idParam((await ctx.params).id);
@@ -16,5 +17,6 @@ export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: stri
     where: { petitionId: id, status: "APPROVED" },
     include: commentInclude, orderBy: [{ pinned: "desc" }, { createdAt: "asc" }],
   });
-  return json({ petition: petitionOut(p, me?.id), comments: comments.map(commentOut) });
+  const ink = citizenOpinionOverlay(defaultVoteInk().facts(), p.id, me?.id);
+  return json({ petition: petitionOut(p, me?.id, ink), comments: comments.map(commentOut) });
 });

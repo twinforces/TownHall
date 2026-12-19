@@ -4,6 +4,7 @@ import { handle, json, readBody, str, ApiError, searchTerm } from "@/lib/api";
 import { getSessionUser, requireActiveUser, notifyAdmins, ADMIN_ROLES, assertNotMaintenance, siteSetting, siteSettingOn } from "@/lib/auth";
 import { cleanWindowMinutes, DEFAULT_VOTING_WINDOW_MINUTES, VOTING_WINDOW_SETTING } from "@/lib/voting";
 import { petitionOut, petitionInclude } from "@/lib/serialize";
+import { citizenOpinionOverlay, defaultVoteInk } from "@/lib/vote-ink";
 
 /**
  * Public petition list.
@@ -58,7 +59,8 @@ export const GET = handle(async (req: Request) => {
     skip: paged ? offset : 0,
     take: paged ? limit : 200,
   });
-  let petitions = rows.map((p) => petitionOut(p, me?.id));
+  const inkFacts = defaultVoteInk().facts();
+  let petitions = rows.map((p) => petitionOut(p, me?.id, citizenOpinionOverlay(inkFacts, p.id, me?.id)));
   if (sort === "top") {
     petitions = petitions.sort(
       (a, b) => b.total - a.total || +new Date(b.createdAt) - +new Date(a.createdAt),

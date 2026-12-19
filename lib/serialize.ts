@@ -1,13 +1,19 @@
 import { isVotingOpen, voteStatus, votingClosesAt } from "./voting";
+import type { InkOverlay } from "./vote-ink";
 /* Serializers shaping DB rows into the contract's API payloads. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = any;
 
-export function petitionOut(p: Row, myUserId?: number | null) {
+export function petitionOut(p: Row, myUserId?: number | null, ink?: InkOverlay | null) {
   const votes: Row[] = p.votes ?? [];
-  const yes = votes.filter((v) => v.choice === "YES").length;
-  const no = votes.filter((v) => v.choice === "NO").length;
+  const cacheYes = votes.filter((v) => v.choice === "YES").length;
+  const cacheNo = votes.filter((v) => v.choice === "NO").length;
   const mine = myUserId ? votes.find((v) => v.userId === myUserId) : undefined;
+  // Ink is the published tally for citizen opinions. Prisma Vote is cache.
+  const yes = ink ? ink.yes : cacheYes;
+  const no = ink ? ink.no : cacheNo;
+  const myVote = ink ? ink.myVote : (mine ? mine.choice : null);
+  const myVoteAt = ink ? ink.myVoteAt : (mine ? mine.createdAt ?? null : null);
   return {
     id: p.id, title: p.title, description: p.description, status: p.status,
     featured: Boolean(p.featured),
@@ -15,17 +21,18 @@ export function petitionOut(p: Row, myUserId?: number | null) {
     categoryId: p.categoryId,
     author: p.author ? { id: p.author.id, name: p.author.name, avatar: p.author.avatar ?? null, username: p.author.username ?? null, profileUrl: p.author.profileUrl ?? null } : null,
     authorId: p.authorId,
-    yes, no, total: yes + no, myVote: mine ? mine.choice : null,
-    myVoteAt: mine ? mine.createdAt ?? null : null,
+    yes, no, total: yes + no, myVote,
+    myVoteAt,
     deadline: p.deadline, createdAt: p.createdAt, updatedAt: p.updatedAt,
     approvedAt: p.approvedAt ?? null,
     votingWindowMinutes: p.votingWindowMinutes ?? 60,
     votingCloseOverride: p.votingClosesAt ?? null,
     // Per-member countdown: closes one window after THIS member's
     // first vote; null (open to vote) until they vote.
-    votingClosesAt: votingClosesAt(p, mine?.createdAt)?.toISOString() ?? null,
-    votingOpen: isVotingOpen(p, mine?.createdAt),
-    voteStatus: voteStatus(p, mine ? mine.choice : null, mine?.createdAt),
+    votingClosesAt: votingClosesAt(p, myVoteAt)?.toISOString() ?? null,
+    votingOpen: isVotingOpen(p, myVoteAt),
+    voteStatus: voteStatus(p, myVote, myVoteAt),
+    voteKind: "CitizenOpinion",
     commentCount: p._count?.comments ?? (p.comments ? p.comments.length : undefined),
   };
 }

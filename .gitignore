@@ -30,3 +30,6 @@ install.lock
 
 public/uploads/about/*
 !public/uploads/about/.gitkeep
+
+# Append-only vote ink (runtime facts; keep the directory)
+data/vote-ink/*.jsonl

@@ -7,8 +7,9 @@
  * first vote they may change it; after that their vote is CLOSED
  * and locked. Members who have not voted can still cast a first
  * vote at any time — there is no global close from petition opening.
- * The first-vote moment is Vote.createdAt (changing sides updates
- * choice/updatedAt only, so the countdown never restarts).
+ * The first-vote moment is the first vote-ink fact for this member
+ * (Prisma Vote.createdAt is cache only). Recast appends a superseding
+ * fact; it does not UPDATE ink, so the countdown never restarts.
  */
 export const DEFAULT_VOTING_WINDOW_MINUTES = 60;
 export const VOTING_WINDOW_MS = DEFAULT_VOTING_WINDOW_MINUTES * 60 * 1000;

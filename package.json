@@ -11,6 +11,7 @@
     "postinstall": "prisma generate",
     "test:zoom": "tsx --test tests/zoom.test.ts",
     "test:voting": "tsx --test tests/voting.test.ts",
+    "test:vote-ink": "tsx --test tests/vote-ink.test.ts",
     "test:admin-login": "tsx --test tests/admin-login.test.ts",
     "test:register": "tsx --test tests/register.test.ts",
     "test:password-reset": "tsx --test tests/password-reset.test.ts",

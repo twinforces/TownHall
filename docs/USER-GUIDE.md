@@ -847,6 +847,9 @@ comments. Pagination numbers appear once a list grows past ten votes.
 ### Voting
 
 - You must be signed in to vote.
+- Petition YES/NO is a **citizen opinion** (`CitizenOpinion`), not a civic
+  election result. Town-council roll-call (`CouncilRollCall`) is a separate,
+  public, identified vote. See [VOTE-INK.md](VOTE-INK.md).
 - Every petition starts at **0 votes** with status **INCOMPLETE**.
 - The voting window is **per member**: your countdown (1 hour by default,
   admin-configurable) starts only when **you** vote. Within your window

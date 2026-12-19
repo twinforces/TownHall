@@ -23,6 +23,21 @@ are served unchanged. New code is only:
   tables) using the templates' own markup patterns and call the APIs below.
 - `app/api/**`, `lib/*`, `prisma/*` — the backend described here.
 
+## Vote ink (not a civic DRE)
+
+Petitions, forums, and meetings stay in MySQL. **Published tallies do not.**
+Citizen opinions and council roll-call are append-only facts in
+`lib/vote-ink/` (JSONL + hash chain). Prisma `Vote` is a cache rebuilt
+from ink; a rogue MySQL admin cannot flip the published tally by
+UPDATEing a row. Recast appends a superseding fact.
+
+- **CouncilRollCall** — identified, public, small council. Digital because
+  the votes are already public.
+- **CitizenOpinion** — signed opinions on a measure. **Not an election
+  result.** Secret civic elections stay paper.
+
+See [docs/VOTE-INK.md](docs/VOTE-INK.md). Tests: `npm run test:vote-ink`.
+
 ## Setup
 
 **Recommended — the graphical wizard** (see [INSTALL.md](INSTALL.md)):

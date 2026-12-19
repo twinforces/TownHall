@@ -3,6 +3,14 @@ import { rateLimitIp } from "@/lib/rate-limit";
 import { handle, json, readBody, str, idParam, ApiError } from "@/lib/api";
 import { requireActiveUser, assertNotMaintenance } from "@/lib/auth";
 import { isVotingOpen, votingClosesAt } from "@/lib/voting";
+import {
+  VOTE_KINDS,
+  defaultVoteInk,
+  firstCastIso,
+  opinionMeasureId,
+  tallyMeasure,
+} from "@/lib/vote-ink";
+import { rebuildPetitionVoteCache } from "@/lib/vote-ink/cache";
 
 export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const me = await requireActiveUser(req);
@@ -17,28 +25,38 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: str
   if (petition.status !== "ACTIVE" && petition.status !== "APPROVED") {
     throw new ApiError(409, "Voting is not open on this petition");
   }
-  // Per-member countdown, enforced server-side: a first vote is
-  // always allowed on an open petition and starts this member's
-  // hour; changing it is allowed only inside that hour, after
-  // which their vote is CLOSED and locked. Other members who have
-  // not voted yet can still vote.
-  const existing = await prisma.vote.findUnique({
-    where: { petitionId_userId: { petitionId: id, userId: me.id } },
-    select: { createdAt: true },
-  });
-  if (existing && !isVotingOpen(petition, existing.createdAt)) {
+  // CitizenOpinion: append-only ink. Recast is a new fact that
+  // supersedes; Prisma Vote is rebuilt as cache and is not authority.
+  const ink = defaultVoteInk();
+  const measureId = opinionMeasureId(id);
+  const voterId = String(me.id);
+  const first = ink.firstCastAt(measureId, voterId);
+  if (first && !isVotingOpen(petition, first)) {
     throw new ApiError(409, "Voting is CLOSED for you: your countdown ended, so your vote can no longer be changed.");
   }
-  const vote = await prisma.vote.upsert({
-    where: { petitionId_userId: { petitionId: id, userId: me.id } },
-    create: { petitionId: id, userId: me.id, choice },
-    update: { choice },
-    select: { createdAt: true },
+  await ink.append({
+    kind: VOTE_KINDS.CitizenOpinion,
+    measureId,
+    voterId,
+    choice: choice as "YES" | "NO",
   });
-  const groups = await prisma.vote.groupBy({
-    by: ["choice"], where: { petitionId: id }, _count: { _all: true },
+  const facts = ink.facts();
+  const tally = tallyMeasure(facts, measureId, VOTE_KINDS.CitizenOpinion);
+  try {
+    await rebuildPetitionVoteCache(prisma, id, tally);
+  } catch (err) {
+    console.error("vote cache rebuild failed; ink remains source of truth", err);
+  }
+  const myVoteAt = firstCastIso(facts, measureId, voterId);
+  return json({
+    yes: tally.yes,
+    no: tally.no,
+    total: tally.total,
+    myVote: choice,
+    myVoteAt,
+    voteKind: VOTE_KINDS.CitizenOpinion,
+    voteStatus: "COMPLETE",
+    votingOpen: true,
+    votingClosesAt: votingClosesAt(petition, myVoteAt)?.toISOString() ?? null,
   });
-  const yes = groups.find((g) => g.choice === "YES")?._count._all ?? 0;
-  const no = groups.find((g) => g.choice === "NO")?._count._all ?? 0;
-  return json({ yes, no, total: yes + no, myVote: choice, myVoteAt: vote.createdAt, voteStatus: "COMPLETE", votingOpen: true, votingClosesAt: votingClosesAt(petition, vote.createdAt)?.toISOString() ?? null });
 });
